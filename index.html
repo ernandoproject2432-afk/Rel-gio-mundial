@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tempo & Precisão</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700;900&display=swap');
+        
+        :root { --bg: #fff; --text: #333; --border: #eee; --tab-bg: #f8f8f8; }
+        .dark-mode { --bg: #121212; --text: #f0f0f0; --border: #333; --tab-bg: #1e1e1e; }
+        
+        * { box-sizing: border-box; transition: background 0.3s, color 0.3s; }
+        body { font-family: 'Inter', sans-serif; margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
+        
+        header { display: flex; justify-content: space-between; align-items: center; padding: 20px 5%; border-bottom: 1px solid var(--border); }
+        .logo { font-weight: 700; font-size: 1.2rem; }
+        .nav-tabs { background: var(--tab-bg); padding: 5px; border-radius: 50px; display: flex; gap: 5px; border: 1px solid var(--border); }
+        .tab { padding: 8px 15px; cursor: pointer; border-radius: 50px; font-size: 0.8rem; }
+        .tab.active { background: var(--bg); box-shadow: 0 2px 5px rgba(0,0,0,0.1); font-weight: 600; }
+        
+        main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; }
+        
+        .neon-text { 
+            font-size: clamp(5rem, 15vw, 12rem); font-weight: 900;
+            background: linear-gradient(90deg, #ff007f, #7f00ff, #007fff, #00ff7f, #ff007f);
+            background-size: 300% 100%; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            animation: neonFlow 6s linear infinite;
+        }
+        @keyframes neonFlow { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
+        
+        #hora-local-titulo { font-size: 1.5rem; margin-bottom: -10px; font-weight: 400; }
+        #data-completa { font-size: 1.2rem; margin-top: 10px; opacity: 0.8; }
+        
+        .world-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px; width: 100%; max-width: 1000px; display: none; }
+        .city-card { padding: 15px; border: 1px solid var(--border); border-radius: 10px; text-align: center; font-size: 0.8rem; cursor: pointer; }
+        .city-card:hover { border-color: #ff007f; }
+
+        #cronometro { display: none; text-align: center; }
+        .cron-display { font-size: clamp(3rem, 10vw, 8rem); font-weight: 700; margin-bottom: 20px; }
+        button { padding: 10px 20px; cursor: pointer; border-radius: 20px; border: 1px solid var(--border); background: var(--bg); color: var(--text); margin: 5px; }
+
+        footer { text-align: center; padding: 20px; color: #999; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">🕒 Tempo & Precisão</div>
+    <div class="nav-tabs">
+        <div class="tab active" onclick="show('inicio', this)">Início</div>
+        <div class="tab" onclick="show('mundo', this)">Mundo</div>
+        <div class="tab" onclick="show('cronometro', this)">Cronômetro</div>
+    </div>
+    <div id="theme-btn" style="cursor:pointer; font-size: 1.5rem;" onclick="toggleTheme()">🌙</div>
+</header>
+
+<main>
+    <div id="inicio" style="display:flex; flex-direction:column; align-items:center;">
+        <div id="hora-local-titulo">Hora em Brasília agora</div>
+        <div id="relogio" class="neon-text">00:00:00</div>
+        <div id="data-completa">---</div>
+    </div>
+
+    <div id="mundo" class="world-grid"></div>
+
+    <div id="cronometro">
+        <div class="cron-display" id="cron-time">00:00:00</div>
+        <button onclick="startCron()">Iniciar</button>
+        <button onclick="stopCron()">Parar</button>
+        <button onclick="resetCron()">Zerar</button>
+    </div>
+</main>
+
+<footer>© 2026 Tempo & Precisão — Ernando project</footer>
+
+<script>
+    let selectedTimeZone = "America/Sao_Paulo";
+    let selectedCountryName = "Brasília";
+
+    const locais = [
+        {n: "Brasil", t: "America/Sao_Paulo"}, {n: "Japão", t: "Asia/Tokyo"}, {n: "China", t: "Asia/Shanghai"},
+        {n: "Estados Unidos", t: "America/New_York"}, {n: "Irlanda", t: "Europe/Dublin"}, {n: "França", t: "Europe/Paris"},
+        {n: "Portugal", t: "Europe/Lisbon"}, {n: "Alemanha", t: "Europe/Berlin"}, {n: "Reino Unido", t: "Europe/London"},
+        {n: "Canadá", t: "America/Toronto"}, {n: "Austrália", t: "Australia/Sydney"}, {n: "Coreia do Sul", t: "Asia/Seoul"},
+        {n: "Itália", t: "Europe/Rome"}, {n: "Rússia", t: "Europe/Moscow"}, {n: "Emirados Árabes", t: "Asia/Dubai"},
+        {n: "Argentina", t: "America/Argentina/Buenos_Aires"}, {n: "México", t: "America/Mexico_City"},
+        {n: "Índia", t: "Asia/Kolkata"}, {n: "Espanha", t: "Europe/Madrid"}, {n: "Turquia", t: "Europe/Istanbul"}
+    ];
+
+    function toggleTheme() {
+        const body = document.body;
+        const btn = document.getElementById('theme-btn');
+        body.classList.toggle('dark-mode');
+        btn.innerText = body.classList.contains('dark-mode') ? '☀️' : '🌙';
+    }
+
+    function changeLocation(name, tz) {
+        selectedCountryName = name;
+        selectedTimeZone = tz;
+        document.getElementById('hora-local-titulo').innerText = `Hora em ${name} agora`;
+        show('inicio', document.querySelector('.nav-tabs .tab'));
+        update();
+    }
+
+    function update() {
+        const now = new Date();
+        document.getElementById('relogio').innerText = now.toLocaleTimeString('pt-BR', {timeZone: selectedTimeZone, hour12: false});
+        
+        const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+        document.getElementById('data-completa').innerText = now.toLocaleDateString('pt-BR', {timeZone: selectedTimeZone, ...options});
+        
+        const grid = document.getElementById('mundo');
+        grid.innerHTML = locais.map(l => `
+            <div class="city-card" onclick="changeLocation('${l.n}', '${l.t}')">
+                <b>${l.n}</b><br>${now.toLocaleTimeString('pt-BR', {timeZone: l.t, hour12: false})}
+            </div>
+        `).join('');
+    }
+
+    // Cronômetro e Navegação
+    let timer, sec = 0;
+    function startCron() { if(!timer) timer = setInterval(() => { sec++; updateCron(); }, 1000); }
+    function stopCron() { clearInterval(timer); timer = null; }
+    function resetCron() { stopCron(); sec = 0; updateCron(); }
+    function updateCron() {
+        const hrs = Math.floor(sec / 3600), mins = Math.floor((sec % 3600) / 60), s = sec % 60;
+        document.getElementById('cron-time').innerText = [hrs, mins, s].map(v => v.toString().padStart(2, '0')).join(':');
+    }
+
+    function show(id, el) {
+        document.getElementById('inicio').style.display = (id === 'inicio') ? 'flex' : 'none';
+        document.getElementById('mundo').style.display = (id === 'mundo') ? 'grid' : 'none';
+        document.getElementById('cronometro').style.display = (id === 'cronometro') ? 'block' : 'none';
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+    }
+
+    setInterval(update, 1000);
+    update();
+</script>
+</body>
+</html>
